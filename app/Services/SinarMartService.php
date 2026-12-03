@@ -27,7 +27,7 @@ class SinarMartService
         return 0.0;
     }
 
-    public function bukaShift(Pengguna $kasir, float $modalAwal): Shift
+    public function bukaShift(Pengguna $kasir, float $modalAwal, string $namaShift = 'Shift 1'): Shift
     {
         if ($modalAwal < 0) {
             throw new DomainException('Modal awal tidak boleh bernilai negatif.');
@@ -44,33 +44,42 @@ class SinarMartService
 
         return Shift::create([
             'kasir_id' => $kasir->id,
+            'nama_shift' => $namaShift,
             'waktu_buka' => now(),
             'modal_awal' => $modalAwal,
+            'pengeluaran_laci' => 0,
             'terkunci' => false,
         ]);
     }
 
-    public function tutupShift(Shift $shift, float $uangFisik, ?string $catatanKlarifikasi = null): Shift
-    {
+    public function tutupShift(
+        Shift $shift,
+        float $uangFisik,
+        ?string $catatanKlarifikasi = null,
+        float $pengeluaranLaci = 0.0,
+        ?string $keteranganPengeluaran = null
+    ): Shift {
         if (! $shift->isTerbuka()) {
             throw new DomainException('Shift sudah ditutup atau terkunci.');
         }
 
-        if ($uangFisik < 0) {
-            throw new DomainException('Uang fisik tidak boleh negatif.');
+        if ($uangFisik < 0 || $pengeluaranLaci < 0) {
+            throw new DomainException('Uang fisik dan pengeluaran laci tidak boleh negatif.');
         }
 
-        return DB::transaction(function () use ($shift, $uangFisik, $catatanKlarifikasi) {
+        return DB::transaction(function () use ($shift, $uangFisik, $catatanKlarifikasi, $pengeluaranLaci, $keteranganPengeluaran) {
             $penjualanTunai = (float) Transaksi::where('shift_id', $shift->id)
                 ->where('metode_bayar', 'tunai')
                 ->where('status', 'lunas')
                 ->sum('total');
 
-            $uangSeharusnya = $shift->modal_awal + $penjualanTunai;
+            $uangSeharusnya = $shift->modal_awal + $penjualanTunai - $pengeluaranLaci;
             $selisih = $uangFisik - $uangSeharusnya;
 
             $shift->update([
                 'waktu_tutup' => now(),
+                'pengeluaran_laci' => $pengeluaranLaci,
+                'keterangan_pengeluaran' => $keteranganPengeluaran,
                 'uang_fisik' => $uangFisik,
                 'selisih' => $selisih,
                 'terkunci' => true,
@@ -91,7 +100,8 @@ class SinarMartService
         string $metodeBayar,
         float $nominalBayar,
         ?string $kunciIdempoten = null,
-        ?Carbon $waktu = null
+        ?Carbon $waktu = null,
+        ?string $noReferensi = null
     ): array {
         if (! $shift->isTerbuka()) {
             throw new DomainException('Shift sudah ditutup atau terkunci.');
@@ -112,7 +122,7 @@ class SinarMartService
 
         $waktuTransaksi = $waktu ?? now();
 
-        $transaksi = DB::transaction(function () use ($shift, $items, $metodeBayar, $nominalBayar, $kunci, $waktuTransaksi) {
+        $transaksi = DB::transaction(function () use ($shift, $items, $metodeBayar, $nominalBayar, $kunci, $waktuTransaksi, $noReferensi) {
             $subtotal = 0.0;
             $preparedDetails = [];
 
@@ -128,7 +138,7 @@ class SinarMartService
                 }
 
                 if ($barang->stok < $jumlah) {
-                    throw new DomainException("Stok {$barang->nama} tidak mencukupi (tersedia: {$barang->stok}).");
+                    throw new DomainException("Jumlah melebihi stok yang tersedia untuk {$barang->nama} (tersedia: {$barang->stok}).");
                 }
 
                 $subtotal += $barang->harga_jual * $jumlah;
@@ -171,6 +181,7 @@ class SinarMartService
                 'diskon' => $diskon,
                 'total' => $total,
                 'metode_bayar' => $metodeBayar,
+                'no_referensi' => $metodeBayar !== 'tunai' ? $noReferensi : null,
                 'nominal_bayar' => $nominalBayar,
                 'kembalian' => $kembalian,
                 'status' => 'lunas',

@@ -55,11 +55,16 @@ class KasirController extends Controller
     public function bukaShift(Request $request): RedirectResponse
     {
         $data = $request->validate([
+            'nama_shift' => ['nullable', 'string', 'max:30'],
             'modal_awal' => ['required', 'numeric', 'min:0'],
         ]);
 
         try {
-            $this->service->bukaShift($request->user(), (float) $data['modal_awal']);
+            $this->service->bukaShift(
+                $request->user(),
+                (float) $data['modal_awal'],
+                $data['nama_shift'] ?? 'Shift 1'
+            );
         } catch (DomainException $e) {
             return back()->withErrors(['shift' => $e->getMessage()]);
         }
@@ -74,6 +79,7 @@ class KasirController extends Controller
             'items.*.kode_barang' => ['required', 'string', 'exists:barang,kode'],
             'items.*.jumlah' => ['required', 'integer', 'min:1'],
             'metode_bayar' => ['required', 'in:tunai,qris,transfer'],
+            'no_referensi' => ['nullable', 'string', 'max:100'],
             'nominal_bayar' => ['required', 'numeric', 'min:0'],
             'kunci_idempoten' => ['nullable', 'string', 'max:100'],
         ]);
@@ -96,7 +102,9 @@ class KasirController extends Controller
                 $data['items'],
                 $data['metode_bayar'],
                 (float) $data['nominal_bayar'],
-                $data['kunci_idempoten'] ?? null
+                $data['kunci_idempoten'] ?? null,
+                null,
+                $data['no_referensi'] ?? null
             );
         } catch (DomainException $e) {
             return $request->expectsJson()
@@ -131,6 +139,8 @@ class KasirController extends Controller
     {
         $data = $request->validate([
             'uang_fisik' => ['required', 'numeric', 'min:0'],
+            'pengeluaran_laci' => ['nullable', 'numeric', 'min:0'],
+            'keterangan_pengeluaran' => ['nullable', 'string', 'max:255'],
             'catatan_klarifikasi' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -144,7 +154,13 @@ class KasirController extends Controller
         }
 
         try {
-            $closed = $this->service->tutupShift($shift, (float) $data['uang_fisik'], $data['catatan_klarifikasi'] ?? null);
+            $closed = $this->service->tutupShift(
+                $shift,
+                (float) $data['uang_fisik'],
+                $data['catatan_klarifikasi'] ?? null,
+                (float) ($data['pengeluaran_laci'] ?? 0),
+                $data['keterangan_pengeluaran'] ?? null
+            );
         } catch (DomainException $e) {
             return back()->withErrors(['shift' => $e->getMessage()]);
         }

@@ -16,11 +16,14 @@
             @csrf
             <div>
                 <label class="block font-medium text-slate-700 mb-1">No. Transaksi / Struk</label>
-                <select name="no_transaksi" required class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
+                <input type="text" name="no_transaksi" list="daftarStrukRetur" value="{{ old('no_transaksi', $transaksis->first()?->no_transaksi) }}" required
+                    placeholder="Ketik atau pilih TRX-YYYYMMDD-XXXX"
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
+                <datalist id="daftarStrukRetur">
                     @foreach($transaksis as $t)
                         <option value="{{ $t->no_transaksi }}">{{ $t->no_transaksi }} ({{ $t->waktu->format('d/m/Y H:i') }})</option>
                     @endforeach
-                </select>
+                </datalist>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>

@@ -64,6 +64,33 @@ class SinarMartSeeder extends Seeder
                 'pemasok_id' => 1,
                 'aktif' => true,
             ],
+            [
+                'id' => 5,
+                'nama' => 'Owner SinarMart',
+                'username' => 'owner',
+                'password_hash' => Hash::make('pemilik123'),
+                'peran' => 'pemilik',
+                'pemasok_id' => null,
+                'aktif' => true,
+            ],
+            [
+                'id' => 6,
+                'nama' => 'Kasir 1',
+                'username' => 'kasir1',
+                'password_hash' => Hash::make('kasir123'),
+                'peran' => 'kasir',
+                'pemasok_id' => null,
+                'aktif' => true,
+            ],
+            [
+                'id' => 7,
+                'nama' => 'Admin Gudang 1',
+                'username' => 'gudang1',
+                'password_hash' => Hash::make('admin123'),
+                'peran' => 'admin_gudang',
+                'pemasok_id' => null,
+                'aktif' => true,
+            ],
         ]);
 
         // 3. Barang (sesuai data uji sinar_mart.sql)

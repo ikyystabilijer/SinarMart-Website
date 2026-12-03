@@ -108,8 +108,8 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block font-medium text-slate-700 mb-1">Jatuh Tempo</label>
-                        <input type="date" name="jatuh_tempo" value="{{ old('jatuh_tempo', now()->addDays(14)->toDateString()) }}"
+                        <label class="block font-medium text-slate-700 mb-1">Jatuh Tempo (30 Hari)</label>
+                        <input type="date" name="jatuh_tempo" value="{{ old('jatuh_tempo', now()->addDays(30)->toDateString()) }}"
                             class="w-full rounded-lg border border-slate-300 px-2 py-2">
                     </div>
                 </div>
@@ -243,6 +243,78 @@
                 @endforeach
             </tbody>
         </table>
+    </div>
+</div>
+
+{{-- Kartu Utang Dagang & Klaim Retur Pemasok --}}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-5">
+        <h2 class="text-base font-bold text-slate-900 mb-3">Kartu Utang Dagang Pemasok</h2>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+                <thead class="uppercase text-slate-500 border-b border-slate-200">
+                    <tr>
+                        <th class="py-2 pr-2">Faktur</th>
+                        <th class="py-2 px-2">Pemasok</th>
+                        <th class="py-2 px-2">Jatuh Tempo</th>
+                        <th class="py-2 pl-2">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse($penerimaans->where('status_bayar', 'utang') as $utang)
+                        <tr>
+                            <td class="py-2 pr-2 font-mono font-semibold">{{ $utang->no_faktur }}</td>
+                            <td class="py-2 px-2">{{ $utang->pemasok->nama ?? '-' }}</td>
+                            <td class="py-2 px-2 text-rose-700 font-semibold">{{ $utang->jatuh_tempo?->format('d/m/Y') ?? '-' }}</td>
+                            <td class="py-2 pl-2 uppercase">{{ $utang->status_verifikasi }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="py-3 text-center text-slate-500">Tidak ada utang dagang aktif.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 p-5">
+        <h2 class="text-base font-bold text-slate-900 mb-3">Daftar Klaim Retur Pemasok (Barang Rusak)</h2>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+                <thead class="uppercase text-slate-500 border-b border-slate-200">
+                    <tr>
+                        <th class="py-2 pr-2">Faktur</th>
+                        <th class="py-2 px-2">Pemasok</th>
+                        <th class="py-2 px-2">Barang &amp; Rusak</th>
+                        <th class="py-2 pl-2">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @php
+                        $klaimRusak = $penerimaans->filter(fn($p) => $p->details->sum('jumlah_rusak') > 0);
+                    @endphp
+                    @forelse($klaimRusak as $kr)
+                        <tr>
+                            <td class="py-2 pr-2 font-mono font-semibold">{{ $kr->no_faktur }}</td>
+                            <td class="py-2 px-2">{{ $kr->pemasok->nama ?? '-' }}</td>
+                            <td class="py-2 px-2">
+                                @foreach($kr->details->where('jumlah_rusak', '>', 0) as $d)
+                                    <div>{{ $d->barang->nama ?? $d->kode_barang }}: <span class="text-rose-600 font-bold">{{ $d->jumlah_rusak }} rusak</span></div>
+                                @endforeach
+                            </td>
+                            <td class="py-2 pl-2">
+                                @if($kr->status_verifikasi === 'disetujui')
+                                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Diklaim</span>
+                                @else
+                                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">Menunggu Pemilik</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="py-3 text-center text-slate-500">Tidak ada barang masuk rusak.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 @endsection

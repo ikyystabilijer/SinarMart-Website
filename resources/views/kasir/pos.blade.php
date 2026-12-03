@@ -12,6 +12,13 @@
         <form action="{{ route('kasir.buka-shift') }}" method="POST" class="space-y-4">
             @csrf
             <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Shift</label>
+                <select name="nama_shift" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm bg-white">
+                    <option value="Shift 1">Shift 1 (Pagi)</option>
+                    <option value="Shift 2">Shift 2 (Siang / Sore)</option>
+                </select>
+            </div>
+            <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Modal Awal Laci (Rp)</label>
                 <input type="number" name="modal_awal" value="{{ old('modal_awal', 200000) }}" min="0" step="1000" required
                     class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm">
@@ -26,7 +33,7 @@
         <div>
             <h1 class="text-2xl font-bold text-slate-900">Kasir POS &mdash; {{ $user->nama }}</h1>
             <p class="text-xs text-slate-500">
-                Shift #{{ $shiftAktif->id }} dibuka {{ $shiftAktif->waktu_buka->format('d/m/Y H:i') }} &middot;
+                {{ $shiftAktif->nama_shift ?? 'Shift' }} (#{{ $shiftAktif->id }}) dibuka {{ $shiftAktif->waktu_buka->format('d/m/Y H:i') }} &middot;
                 Modal Awal: <strong>Rp{{ number_format($shiftAktif->modal_awal, 0, ',', '.') }}</strong>
             </p>
         </div>
@@ -50,8 +57,8 @@
             <div class="bg-white rounded-xl border border-slate-200 p-4">
                 <div class="flex items-center justify-between gap-3 mb-3">
                     <h2 class="text-base font-bold text-slate-900">Pilih / Scan Barang</h2>
-                    <input type="text" id="cariBarang" oninput="filterBarang()" placeholder="Cari kode atau nama barang..."
-                        class="w-56 rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                    <input type="text" id="cariBarang" oninput="filterBarang()" onkeydown="handleScanEnter(event)" placeholder="Scan barcode atau ketik nama barang..."
+                        class="w-64 rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3" id="daftarBarangGrid">
@@ -157,6 +164,12 @@
                     <div class="text-xs text-slate-500 mt-1">Kembalian: <strong id="txtKembalian" class="text-slate-800">Rp0</strong></div>
                 </div>
 
+                <div id="boxReferensiNonTunai" class="hidden">
+                    <label class="block font-medium text-slate-700 mb-1">Nomor Referensi (QRIS / Transfer)</label>
+                    <input type="text" id="noReferensi" placeholder="Contoh: QRIS-20261203-001"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+
                 <div id="posAlert" class="hidden rounded-lg p-2.5 text-xs"></div>
 
                 <button type="button" onclick="prosesBayar()"
@@ -181,14 +194,27 @@
                 <div class="flex justify-between"><span>Penjualan Transfer:</span><span>Rp{{ number_format($rekapShift['transfer'], 0, ',', '.') }}</span></div>
                 <div class="flex justify-between border-t border-slate-200 pt-1 text-sm">
                     <span>Uang Seharusnya di Laci:</span>
-                    <strong class="text-teal-700">Rp{{ number_format($rekapShift['uang_seharusnya'], 0, ',', '.') }}</strong>
+                    <strong id="txtUangSeharusnyaModal" class="text-teal-700">Rp{{ number_format($rekapShift['uang_seharusnya'], 0, ',', '.') }}</strong>
                 </div>
             </div>
             <form action="{{ route('kasir.tutup-shift') }}" method="POST" class="space-y-3 text-sm">
                 @csrf
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">Pengeluaran Kas Laci (Rp)</label>
+                        <input type="number" name="pengeluaran_laci" id="inputPengeluaranLaci" value="0" min="0" step="500"
+                            oninput="updateUangSeharusnya()"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">Izin / Keterangan Keluar</label>
+                        <input type="text" name="keterangan_pengeluaran" placeholder="Izin Pemilik: ..."
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    </div>
+                </div>
                 <div>
                     <label class="block font-medium text-slate-700 mb-1">Uang Fisik di Laci (Rp)</label>
-                    <input type="number" name="uang_fisik" value="{{ $rekapShift['uang_seharusnya'] }}" min="0" required
+                    <input type="number" name="uang_fisik" id="inputUangFisik" value="{{ $rekapShift['uang_seharusnya'] }}" min="0" required
                         class="w-full rounded-lg border border-slate-300 px-3 py-2">
                 </div>
                 <div>
@@ -212,8 +238,32 @@ let keranjang = [];
 let isOnline = true;
 const QUEUE_KEY = 'sinarmart_offline_queue';
 
+const BASE_UANG_SEHARUSNYA = {{ $shiftAktif ? (float) $rekapShift['uang_seharusnya'] : 0 }};
+
 function formatRp(num) {
     return 'Rp' + Math.round(num).toLocaleString('id-ID');
+}
+
+function updateUangSeharusnya() {
+    const keluar = parseFloat(document.getElementById('inputPengeluaranLaci')?.value || 0);
+    const hasil = Math.max(0, BASE_UANG_SEHARUSNYA - keluar);
+    const el = document.getElementById('txtUangSeharusnyaModal');
+    if (el) el.textContent = formatRp(hasil);
+}
+
+function handleScanEnter(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const q = document.getElementById('cariBarang').value.trim().toLowerCase();
+    if (!q) return;
+    const cards = Array.from(document.querySelectorAll('.barang-card'));
+    const exact = cards.find(c => c.dataset.search.startsWith(q + ' '));
+    const target = exact || cards.find(c => c.style.display !== 'none');
+    if (target) {
+        target.click();
+        document.getElementById('cariBarang').value = '';
+        filterBarang();
+    }
 }
 
 function filterBarang() {
@@ -227,7 +277,7 @@ function tambahKeKeranjang(b) {
     const existing = keranjang.find(i => i.kode_barang === b.kode);
     if (existing) {
         if (existing.jumlah + 1 > b.stok) {
-            tampilAlert('Stok ' + b.nama + ' tidak mencukupi.', true);
+            tampilAlert('Jumlah melebihi stok yang tersedia (' + b.nama + ': tersisa ' + b.stok + ').', true);
             return;
         }
         existing.jumlah++;
@@ -250,11 +300,16 @@ function ubahQty(kode, delta) {
     if (baru <= 0) {
         keranjang = keranjang.filter(i => i.kode_barang !== kode);
     } else if (baru > item.stok) {
-        tampilAlert('Stok ' + item.nama + ' tidak mencukupi.', true);
+        tampilAlert('Jumlah melebihi stok yang tersedia (' + item.nama + ': tersisa ' + item.stok + ').', true);
         return;
     } else {
         item.jumlah = baru;
     }
+    renderKeranjang();
+}
+
+function hapusItemKeranjang(kode) {
+    keranjang = keranjang.filter(i => i.kode_barang !== kode);
     renderKeranjang();
 }
 
@@ -280,6 +335,7 @@ function renderKeranjang() {
                     <button type="button" onclick="ubahQty('${i.kode_barang}', -1)" class="w-6 h-6 rounded bg-slate-200 font-bold">-</button>
                     <span class="w-6 text-center font-semibold">${i.jumlah}</span>
                     <button type="button" onclick="ubahQty('${i.kode_barang}', 1)" class="w-6 h-6 rounded bg-slate-200 font-bold">+</button>
+                    <button type="button" onclick="hapusItemKeranjang('${i.kode_barang}')" title="Hapus item" class="w-6 h-6 rounded bg-rose-100 text-rose-700 font-bold ml-1">&times;</button>
                 </div>
             </div>
         `).join('');
@@ -295,6 +351,11 @@ function renderKeranjang() {
 function toggleNominalTunai() {
     const metode = document.getElementById('metodeBayar').value;
     document.getElementById('boxNominalTunai').style.display = metode === 'tunai' ? '' : 'none';
+    const boxRef = document.getElementById('boxReferensiNonTunai');
+    if (boxRef) {
+        if (metode === 'tunai') boxRef.classList.add('hidden');
+        else boxRef.classList.remove('hidden');
+    }
 }
 
 function hitungKembalian() {
@@ -332,6 +393,7 @@ async function prosesBayar() {
     const { total } = hitungRingkasan();
     const metode = document.getElementById('metodeBayar').value;
     const nominal = metode === 'tunai' ? parseFloat(document.getElementById('nominalBayar').value || 0) : total;
+    const noReferensi = metode !== 'tunai' ? (document.getElementById('noReferensi')?.value.trim() || null) : null;
 
     if (metode === 'tunai' && nominal < total) {
         tampilAlert('Nominal tunai kurang dari total belanja.', true);
@@ -341,6 +403,7 @@ async function prosesBayar() {
     const payload = {
         items: keranjang.map(i => ({ kode_barang: i.kode_barang, jumlah: i.jumlah })),
         metode_bayar: metode,
+        no_referensi: noReferensi,
         nominal_bayar: nominal,
         kunci_idempoten: 'POS-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8)
     };

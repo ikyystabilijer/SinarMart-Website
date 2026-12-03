@@ -21,6 +21,7 @@ class Transaksi extends Model
         'diskon',
         'total',
         'metode_bayar',
+        'no_referensi',
         'nominal_bayar',
         'kembalian',
         'status',

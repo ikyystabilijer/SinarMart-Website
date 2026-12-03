@@ -14,9 +14,12 @@ class Shift extends Model
 
     protected $fillable = [
         'kasir_id',
+        'nama_shift',
         'waktu_buka',
         'waktu_tutup',
         'modal_awal',
+        'pengeluaran_laci',
+        'keterangan_pengeluaran',
         'uang_fisik',
         'selisih',
         'terkunci',
@@ -29,6 +32,7 @@ class Shift extends Model
             'waktu_buka' => 'datetime',
             'waktu_tutup' => 'datetime',
             'modal_awal' => 'float',
+            'pengeluaran_laci' => 'float',
             'uang_fisik' => 'float',
             'selisih' => 'float',
             'terkunci' => 'boolean',

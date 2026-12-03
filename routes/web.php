@@ -17,6 +17,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 
 Route::middleware(['auth', 'role:pemilik'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/export', [DashboardController::class, 'exportCsv'])->name('dashboard.export');
     Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
     Route::post('/transaksi/{id}/tandai-duplikat', [TransaksiController::class, 'tandaiDuplikat'])->name('transaksi.tandai-duplikat');
     Route::get('/shift', [TransaksiController::class, 'shifts'])->name('shift.index');

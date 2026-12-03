@@ -18,13 +18,18 @@ class DashboardController extends Controller
     public function index(Request $request): View
     {
         $periode = $request->get('periode', 'semua');
+        $tanggalMulai = $request->get('tanggal_mulai');
+        $tanggalSelesai = $request->get('tanggal_selesai');
 
         $transaksiQuery = Transaksi::where('status', 'lunas');
         $detailQuery = DetailTransaksi::query()
             ->join('transaksi', 'detail_transaksi.transaksi_id', '=', 'transaksi.id')
             ->where('transaksi.status', 'lunas');
 
-        if ($periode === 'hari_ini') {
+        if ($tanggalMulai && $tanggalSelesai) {
+            $transaksiQuery->whereDate('waktu', '>=', $tanggalMulai)->whereDate('waktu', '<=', $tanggalSelesai);
+            $detailQuery->whereDate('transaksi.waktu', '>=', $tanggalMulai)->whereDate('transaksi.waktu', '<=', $tanggalSelesai);
+        } elseif ($periode === 'hari_ini') {
             $transaksiQuery->whereDate('waktu', today());
             $detailQuery->whereDate('transaksi.waktu', today());
         } elseif ($periode === 'minggu_ini') {
@@ -88,6 +93,8 @@ class DashboardController extends Controller
 
         return view('dashboard.index', compact(
             'periode',
+            'tanggalMulai',
+            'tanggalSelesai',
             'totalPenjualan',
             'jumlahTransaksi',
             'penjualanTunai',
@@ -104,5 +111,46 @@ class DashboardController extends Controller
             'shifts',
             'jejakTerbaru'
         ));
+    }
+
+    public function exportCsv(Request $request)
+    {
+        $periode = $request->get('periode', 'semua');
+        $tanggalMulai = $request->get('tanggal_mulai');
+        $tanggalSelesai = $request->get('tanggal_selesai');
+
+        $detailQuery = DetailTransaksi::query()
+            ->join('transaksi', 'detail_transaksi.transaksi_id', '=', 'transaksi.id')
+            ->join('barang', 'detail_transaksi.kode_barang', '=', 'barang.kode')
+            ->where('transaksi.status', 'lunas');
+
+        if ($tanggalMulai && $tanggalSelesai) {
+            $detailQuery->whereDate('transaksi.waktu', '>=', $tanggalMulai)->whereDate('transaksi.waktu', '<=', $tanggalSelesai);
+        } elseif ($periode === 'hari_ini') {
+            $detailQuery->whereDate('transaksi.waktu', today());
+        } elseif ($periode === 'minggu_ini') {
+            $detailQuery->whereBetween('transaksi.waktu', [now()->startOfWeek(), now()->endOfWeek()]);
+        } elseif ($periode === 'bulan_ini') {
+            $detailQuery->whereMonth('transaksi.waktu', now()->month)->whereYear('transaksi.waktu', now()->year);
+        }
+
+        $rows = $detailQuery->select(
+            'barang.kode',
+            'barang.nama',
+            DB::raw('SUM(detail_transaksi.jumlah) as total_terjual'),
+            DB::raw('SUM(detail_transaksi.jumlah * detail_transaksi.harga_satuan) as omzet'),
+            DB::raw('SUM(detail_transaksi.jumlah * (detail_transaksi.harga_satuan - detail_transaksi.harga_beli)) as laba_kotor')
+        )->groupBy('barang.kode', 'barang.nama')->orderByDesc('total_terjual')->get();
+
+        $csv = "Kode,Nama Barang,Total Terjual,Omzet,Laba Kotor\n";
+        foreach ($rows as $r) {
+            $nama = str_replace('"', '""', $r->nama);
+            $csv .= "\"{$r->kode}\",\"{$nama}\",{$r->total_terjual},{$r->omzet},{$r->laba_kotor}\n";
+        }
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="laporan-penjualan-sinarmart.csv"',
+        ]);
     }
 }

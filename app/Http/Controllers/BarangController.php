@@ -45,15 +45,22 @@ class BarangController extends Controller
             'kategori' => ['nullable', 'string', 'max:50'],
             'satuan' => ['nullable', 'string', 'max:30'],
             'harga_beli' => ['required', 'numeric', 'min:0'],
-            'harga_jual' => ['required', 'numeric', 'min:0'],
+            'harga_jual' => ['nullable', 'numeric', 'min:0'],
             'stok' => ['required', 'integer', 'min:0'],
             'stok_minimum' => ['required', 'integer', 'min:0'],
+        ], [
+            'kode.unique' => 'Kode barcode sudah digunakan.',
         ]);
 
-        if ((float) $data['harga_jual'] < (float) $data['harga_beli'] && ! $request->user()->hasRole('pemilik')) {
+        if (! isset($data['harga_jual']) || $data['harga_jual'] === '' || $data['harga_jual'] === null) {
+            $data['harga_jual'] = $data['harga_beli'];
+        }
+
+        $otorisasiKhusus = $request->user()->hasRole('pemilik') && $request->boolean('otorisasi_rugi');
+        if ((float) $data['harga_jual'] < (float) $data['harga_beli'] && ! $otorisasiKhusus) {
             return back()
                 ->withInput()
-                ->withErrors(['harga_jual' => 'Harga jual tidak boleh lebih rendah dari harga beli kecuali disetujui pemilik.']);
+                ->withErrors(['harga_jual' => 'Harga jual tidak boleh lebih rendah dari harga beli tanpa otorisasi khusus Pemilik.']);
         }
 
         $data['kode'] = strtoupper(trim($data['kode']));
@@ -79,10 +86,11 @@ class BarangController extends Controller
             'alasan_ubah' => ['nullable', 'string', 'max:255'],
         ]);
 
-        if ((float) $data['harga_jual'] < (float) $data['harga_beli'] && ! $request->user()->hasRole('pemilik')) {
+        $otorisasiKhusus = $request->user()->hasRole('pemilik') && $request->boolean('otorisasi_rugi');
+        if ((float) $data['harga_jual'] < (float) $data['harga_beli'] && ! $otorisasiKhusus) {
             return back()
                 ->withInput()
-                ->withErrors(['harga_jual' => 'Harga jual tidak boleh lebih rendah dari harga beli kecuali disetujui pemilik.']);
+                ->withErrors(['harga_jual' => 'Harga jual tidak boleh lebih rendah dari harga beli tanpa otorisasi khusus Pemilik.']);
         }
 
         $hargaBerubah = (float) $barang->harga_beli !== (float) $data['harga_beli']

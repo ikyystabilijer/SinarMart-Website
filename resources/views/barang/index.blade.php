@@ -8,12 +8,18 @@
         <h1 class="text-2xl font-bold text-slate-900">Kelola Barang &amp; Stok</h1>
         <p class="text-sm text-slate-500">Tambah, ubah harga/stok, dan nonaktifkan barang (data tidak dihapus demi riwayat transaksi).</p>
     </div>
-    @if($jumlahMenipis > 0)
-        <a href="{{ route('barang.index', ['filter' => 'menipis']) }}"
-           class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm font-semibold border border-amber-300">
-            <span>Peringatan: {{ $jumlahMenipis }} Barang Stok Menipis</span>
-        </a>
-    @endif
+    <div class="flex flex-wrap items-center gap-2">
+        @if($jumlahMenipis > 0)
+            <a href="{{ route('barang.index', ['filter' => 'menipis']) }}"
+               class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm font-semibold border border-amber-300">
+                <span>Peringatan: {{ $jumlahMenipis }} Barang Stok Menipis</span>
+            </a>
+        @endif
+        <button type="button" onclick="bukaModalTambah()"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold shadow-sm transition">
+            <span>+ Tambah Barang</span>
+        </button>
+    </div>
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -67,10 +73,17 @@
                 </div>
                 <div>
                     <label class="block font-medium text-slate-700 mb-1">Harga Jual (Rp)</label>
-                    <input type="number" name="harga_jual" value="{{ old('harga_jual') }}" min="0" step="100" required
+                    <input type="number" name="harga_jual" value="{{ old('harga_jual') }}" min="0" step="100" placeholder="Opsional (= beli)"
                         class="w-full rounded-lg border border-slate-300 px-3 py-2">
                 </div>
             </div>
+
+            @if(auth()->user()->hasRole('pemilik'))
+                <div class="flex items-center gap-2 text-xs text-slate-600">
+                    <input type="checkbox" name="otorisasi_rugi" id="inlineOtorisasiRugi" value="1" class="rounded border-slate-300">
+                    <label for="inlineOtorisasiRugi">Otorisasi khusus jika harga jual &lt; harga beli</label>
+                </div>
+            @endif
 
             <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-2.5 rounded-lg transition">
                 Simpan Barang
@@ -198,9 +211,84 @@
                 <label class="block font-medium text-slate-700 mb-1">Alasan Perubahan Harga (jika berubah)</label>
                 <input type="text" name="alasan_ubah" placeholder="Opsional: penyesuaian harga pemasok" class="w-full rounded-lg border border-slate-300 px-3 py-2">
             </div>
+            @if(auth()->user()->hasRole('pemilik'))
+                <div class="flex items-center gap-2 text-xs text-slate-600">
+                    <input type="checkbox" name="otorisasi_rugi" id="editOtorisasiRugi" value="1" class="rounded border-slate-300">
+                    <label for="editOtorisasiRugi">Otorisasi khusus jika harga jual &lt; harga beli</label>
+                </div>
+            @endif
             <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="tutupModalEdit()" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-medium">Batal</button>
                 <button type="submit" class="px-4 py-2 rounded-lg bg-teal-700 text-white font-semibold">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- Modal Tambah Barang --}}
+<div id="modalTambah" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold text-slate-900">Tambah Barang Baru</h3>
+            <button type="button" onclick="tutupModalTambah()" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+        </div>
+        <form action="{{ route('barang.store') }}" method="POST" class="space-y-3 text-sm">
+            @csrf
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Kode / Barcode</label>
+                    <input type="text" name="kode" value="{{ old('kode') }}" required placeholder="8991001"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Kategori</label>
+                    <input type="text" name="kategori" value="{{ old('kategori') }}" placeholder="Sembako / Snack"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+            </div>
+            <div>
+                <label class="block font-medium text-slate-700 mb-1">Nama Barang</label>
+                <input type="text" name="nama" value="{{ old('nama') }}" required placeholder="Contoh: Biskuit Roma"
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2">
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Satuan</label>
+                    <input type="text" name="satuan" value="{{ old('satuan', 'Pcs') }}"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Stok Awal</label>
+                    <input type="number" name="stok" value="{{ old('stok', 0) }}" min="0" required
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Stok Min.</label>
+                    <input type="number" name="stok_minimum" value="{{ old('stok_minimum', 10) }}" min="0" required
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Harga Beli (Rp)</label>
+                    <input type="number" name="harga_beli" value="{{ old('harga_beli') }}" min="0" step="100" required
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Harga Jual (Rp)</label>
+                    <input type="number" name="harga_jual" value="{{ old('harga_jual') }}" min="0" step="100" placeholder="Opsional (= beli)"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+            </div>
+            @if(auth()->user()->hasRole('pemilik'))
+                <div class="flex items-center gap-2 text-xs text-slate-600">
+                    <input type="checkbox" name="otorisasi_rugi" id="modalOtorisasiRugi" value="1" class="rounded border-slate-300">
+                    <label for="modalOtorisasiRugi">Otorisasi khusus jika harga jual &lt; harga beli</label>
+                </div>
+            @endif
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="tutupModalTambah()" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-medium">Batal</button>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-teal-700 text-white font-semibold">Simpan Barang</button>
             </div>
         </form>
     </div>
@@ -228,5 +316,18 @@ function tutupModalEdit() {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
 }
+function bukaModalTambah() {
+    const modal = document.getElementById('modalTambah');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+function tutupModalTambah() {
+    const modal = document.getElementById('modalTambah');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+@if(request()->boolean('tambah'))
+document.addEventListener('DOMContentLoaded', bukaModalTambah);
+@endif
 </script>
 @endpush

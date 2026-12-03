@@ -75,7 +75,7 @@ class TransaksiController extends Controller
             $shift->penjualan_tunai = $tunai;
             $shift->penjualan_qris = $qris;
             $shift->penjualan_transfer = $transfer;
-            $shift->uang_seharusnya = $shift->modal_awal + $tunai;
+            $shift->uang_seharusnya = $shift->modal_awal + $tunai - (float) ($shift->pengeluaran_laci ?? 0);
 
             return $shift;
         });

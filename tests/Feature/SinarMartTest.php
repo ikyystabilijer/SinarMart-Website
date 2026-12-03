@@ -209,4 +209,133 @@ class SinarMartTest extends TestCase
 
         $this->assertDatabaseHas('purchase_order', ['id' => $po->id, 'status' => 'dikirim']);
     }
+
+    public function test_admin_gudang_dan_pemilik_dapat_tambah_barang_dan_validasi_duplikat_barcode(): void
+    {
+        $gudang = Pengguna::where('username', 'gudang1')->first();
+        $pemilik = Pengguna::where('username', 'owner')->first();
+
+        // Admin gudang melihat tombol Tambah Barang & dapat mendaftarkan barang baru tanpa mengisi harga jual
+        $this->actingAs($gudang)
+            ->get('/barang')
+            ->assertStatus(200)
+            ->assertSee('+ Tambah Barang');
+
+        $this->actingAs($gudang)
+            ->post('/barang', [
+                'kode' => '8991001',
+                'nama' => 'Biskuit Roma',
+                'satuan' => 'Pcs',
+                'harga_beli' => 6000,
+                'stok' => 50,
+                'stok_minimum' => 10,
+            ])
+            ->assertRedirect(route('barang.index'));
+
+        $this->assertDatabaseHas('barang', [
+            'kode' => '8991001',
+            'nama' => 'Biskuit Roma',
+            'harga_beli' => 6000,
+            'harga_jual' => 6000,
+            'stok' => 50,
+        ]);
+
+        // Validasi duplikasi barcode
+        $this->actingAs($gudang)
+            ->post('/barang', [
+                'kode' => '8991001',
+                'nama' => 'Biskuit Duplikat',
+                'harga_beli' => 6000,
+                'stok' => 10,
+                'stok_minimum' => 5,
+            ])
+            ->assertSessionHasErrors('kode');
+
+        // Pemilik menolak harga jual < harga beli tanpa otorisasi khusus
+        $this->actingAs($pemilik)
+            ->put('/barang/8991001', [
+                'nama' => 'Biskuit Roma',
+                'satuan' => 'Pcs',
+                'harga_beli' => 6000,
+                'harga_jual' => 5500,
+                'stok' => 50,
+                'stok_minimum' => 10,
+            ])
+            ->assertSessionHasErrors('harga_jual');
+
+        // Pemilik menetapkan harga jual Rp7.500 & stok min 10 berhasil
+        $this->actingAs($pemilik)
+            ->put('/barang/8991001', [
+                'nama' => 'Biskuit Roma',
+                'satuan' => 'Pcs',
+                'harga_beli' => 6000,
+                'harga_jual' => 7500,
+                'stok' => 50,
+                'stok_minimum' => 10,
+            ])
+            ->assertRedirect(route('barang.index'));
+
+        $this->assertDatabaseHas('barang', ['kode' => '8991001', 'harga_jual' => 7500]);
+    }
+
+    public function test_tutup_shift_dengan_pengeluaran_laci_dan_pembayaran_nontunai_referensi(): void
+    {
+        $kasir = Pengguna::where('username', 'kasir1')->first();
+        $pemilik = Pengguna::where('username', 'owner')->first();
+
+        $this->actingAs($kasir)->post('/kasir/buka-shift', [
+            'nama_shift' => 'Shift 1',
+            'modal_awal' => 200000,
+        ])->assertRedirect(route('kasir.pos'));
+
+        // Transaksi tunai Rp113.050 (Kasus 1: Beras 1 + Minyak 2 + Teh Botol 3 = 119.000 - 5% = 113.050)
+        $this->postJson('/kasir/transaksi', [
+            'items' => [
+                ['kode_barang' => 'B001', 'jumlah' => 1],
+                ['kode_barang' => 'B002', 'jumlah' => 2],
+                ['kode_barang' => 'B003', 'jumlah' => 3],
+            ],
+            'metode_bayar' => 'tunai',
+            'nominal_bayar' => 120000,
+            'kunci_idempoten' => 'UAT-KASUS-1',
+        ])->assertOk();
+
+        // Transaksi non-tunai QRIS dengan nomor referensi
+        $this->postJson('/kasir/transaksi', [
+            'items' => [
+                ['kode_barang' => 'B003', 'jumlah' => 2],
+            ],
+            'metode_bayar' => 'qris',
+            'no_referensi' => 'QRIS-REF-001',
+            'nominal_bayar' => 10000,
+            'kunci_idempoten' => 'UAT-QRIS-1',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('transaksi', [
+            'kunci_idempoten' => 'UAT-QRIS-1',
+            'metode_bayar' => 'qris',
+            'no_referensi' => 'QRIS-REF-001',
+        ]);
+
+        // Tutup shift Kasus 5: Modal 200.000 + Tunai 113.050 - Pengeluaran laci 5.000 = 308.050
+        $this->post('/kasir/tutup-shift', [
+            'pengeluaran_laci' => 5000,
+            'keterangan_pengeluaran' => 'Beli plastik (Izin Pemilik)',
+            'uang_fisik' => 308050,
+        ])->assertRedirect(route('kasir.pos'));
+
+        $this->assertDatabaseHas('shift', [
+            'kasir_id' => $kasir->id,
+            'pengeluaran_laci' => 5000,
+            'uang_fisik' => 308050,
+            'selisih' => 0,
+            'terkunci' => true,
+        ]);
+
+        // Export CSV laporan penjualan oleh Pemilik
+        $this->actingAs($pemilik)
+            ->get('/dashboard/export')
+            ->assertStatus(200)
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+    }
 }

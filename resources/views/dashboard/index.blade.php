@@ -3,22 +3,40 @@
 @section('title', 'Dashboard Pemilik - SinarMart')
 
 @section('content')
-<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
     <div>
         <h1 class="text-2xl font-bold text-slate-900">Dashboard Pemilik</h1>
         <p class="text-sm text-slate-500">Ringkasan penjualan, laba kotor, stok menipis, verifikasi, dan audit.</p>
     </div>
 
-    <form method="GET" action="{{ route('dashboard') }}" class="flex items-center gap-2">
-        <label for="periode" class="text-sm text-slate-600 font-medium">Periode:</label>
-        <select name="periode" id="periode" onchange="this.form.submit()"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500">
-            <option value="semua" @selected($periode === 'semua')>Semua Waktu</option>
-            <option value="hari_ini" @selected($periode === 'hari_ini')>Hari Ini</option>
-            <option value="minggu_ini" @selected($periode === 'minggu_ini')>Minggu Ini</option>
-            <option value="bulan_ini" @selected($periode === 'bulan_ini')>Bulan Ini</option>
-        </select>
-    </form>
+    <div class="no-print flex flex-wrap items-center gap-2">
+        <a href="{{ route('barang.index', ['tambah' => 1]) }}"
+           class="px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition">
+            + Tambah Barang
+        </a>
+        <form method="GET" action="{{ route('dashboard') }}" class="flex flex-wrap items-center gap-2">
+            <select name="periode" id="periode" onchange="this.form.submit()"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500">
+                <option value="semua" @selected($periode === 'semua')>Semua Waktu</option>
+                <option value="hari_ini" @selected($periode === 'hari_ini')>Hari Ini</option>
+                <option value="minggu_ini" @selected($periode === 'minggu_ini')>Minggu Ini</option>
+                <option value="bulan_ini" @selected($periode === 'bulan_ini')>Bulan Ini</option>
+            </select>
+            <input type="date" name="tanggal_mulai" value="{{ $tanggalMulai ?? '' }}" title="Tanggal Mulai"
+                class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+            <input type="date" name="tanggal_selesai" value="{{ $tanggalSelesai ?? '' }}" title="Tanggal Selesai"
+                class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+            <button type="submit" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium">Filter</button>
+        </form>
+        <a href="{{ route('dashboard.export', ['periode' => $periode, 'tanggal_mulai' => $tanggalMulai, 'tanggal_selesai' => $tanggalSelesai]) }}"
+           class="px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition">
+            Ekspor CSV
+        </a>
+        <button type="button" onclick="window.print()"
+           class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold transition">
+            Cetak
+        </button>
+    </div>
 </div>
 
 {{-- KPI Cards --}}

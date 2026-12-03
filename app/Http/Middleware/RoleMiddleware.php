@@ -27,7 +27,7 @@ class RoleMiddleware
         }
 
         if (! $user->hasRole($roles)) {
-            abort(403, 'Anda tidak memiliki hak akses untuk halaman ini.');
+            abort(403, 'Akses Ditolak: Anda tidak memiliki wewenang untuk membuka modul ini.');
         }
 
         return $next($request);

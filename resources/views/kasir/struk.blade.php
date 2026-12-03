@@ -48,6 +48,12 @@
             <span class="uppercase">{{ $transaksi->metode_bayar }}</span>
             <span>{{ number_format($transaksi->nominal_bayar, 0, ',', '.') }}</span>
         </div>
+        @if($transaksi->no_referensi)
+            <div class="flex justify-between">
+                <span>Ref</span>
+                <span>{{ $transaksi->no_referensi }}</span>
+            </div>
+        @endif
         <div class="flex justify-between">
             <span>Kembali</span>
             <span>{{ number_format($transaksi->kembalian, 0, ',', '.') }}</span>
