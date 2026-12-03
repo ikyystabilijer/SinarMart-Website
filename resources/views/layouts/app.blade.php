@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Toko Sinar Mart')</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/LogoSinarMart.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @media print {
@@ -27,10 +28,10 @@
 
     <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            {{-- Logo SinarMart di kiri atas setiap halaman (ganti public/images/logo-sinarmart.svg dengan logo Anda) --}}
+            {{-- Logo SinarMart di kiri atas setiap halaman --}}
             <div class="flex items-center gap-6 min-w-0">
                 <a href="{{ $homeRoute }}" class="flex items-center gap-2 shrink-0" title="Toko Sinar Mart">
-                    <img src="{{ asset('images/logo-sinarmart.svg') }}" alt="Logo SinarMart" class="h-10 w-auto object-contain">
+                    <img src="{{ asset('images/LogoSinarMart.png') }}" alt="Logo SinarMart" class="h-10 w-auto object-contain">
                 </a>
 
                 @auth

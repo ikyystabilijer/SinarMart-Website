@@ -4,19 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Toko Sinar Mart</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/LogoSinarMart.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-100 min-h-screen flex flex-col">
     {{-- Logo SinarMart di kiri atas --}}
     <header class="bg-white border-b border-slate-200 px-6 py-3 flex items-center">
         <a href="{{ route('login') }}" class="flex items-center gap-2">
-            <img src="{{ asset('images/logo-sinarmart.svg') }}" alt="Logo SinarMart" class="h-10 w-auto object-contain">
+            <img src="{{ asset('images/LogoSinarMart.png') }}" alt="Logo SinarMart" class="h-10 w-auto object-contain">
         </a>
     </header>
 
     <div class="flex-1 flex items-center justify-center p-4">
         <div class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-            <div class="mb-6">
+            <div class="mb-6 text-center">
+                <img src="{{ asset('images/LogoSinarMart.png') }}" alt="Logo SinarMart" class="h-28 sm:h-32 w-auto object-contain mx-auto mb-4">
                 <h1 class="text-xl font-bold text-slate-900">Masuk ke Sistem</h1>
                 <p class="text-sm text-slate-500 mt-1">Gunakan akun Pemilik, Kasir, Admin Gudang, atau Pemasok.</p>
             </div>
