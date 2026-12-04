@@ -24,6 +24,12 @@ class KasirController extends Controller
             ->where('terkunci', false)
             ->first();
 
+        $shiftLamaTerbuka = null;
+        if ($shiftAktif && ! $shiftAktif->waktu_buka->isToday() && ! $request->boolean('lanjutkan')) {
+            $shiftLamaTerbuka = $shiftAktif;
+            $shiftAktif = null;
+        }
+
         $barangs = Barang::where('aktif', true)
             ->where('stok', '>', 0)
             ->orderBy('nama')
@@ -49,7 +55,7 @@ class KasirController extends Controller
             ];
         }
 
-        return view('kasir.pos', compact('user', 'shiftAktif', 'barangs', 'transaksiShift', 'rekapShift'));
+        return view('kasir.pos', compact('user', 'shiftAktif', 'shiftLamaTerbuka', 'barangs', 'transaksiShift', 'rekapShift'));
     }
 
     public function bukaShift(Request $request): RedirectResponse

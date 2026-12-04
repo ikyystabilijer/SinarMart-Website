@@ -4,29 +4,55 @@
 
 @section('content')
 @if(!$shiftAktif)
-    <div class="max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <h1 class="text-xl font-bold text-slate-900 mb-2">Buka Shift Kasir</h1>
-        <p class="text-sm text-slate-500 mb-4">
-            Anda belum memiliki shift aktif. Masukkan modal awal laci kas untuk memulai transaksi.
-        </p>
-        <form action="{{ route('kasir.buka-shift') }}" method="POST" class="space-y-4">
-            @csrf
-            <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Shift</label>
-                <select name="nama_shift" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm bg-white">
-                    <option value="Shift 1">Shift 1 (Pagi)</option>
-                    <option value="Shift 2">Shift 2 (Siang / Sore)</option>
-                </select>
+    <div class="max-w-lg mx-auto space-y-4">
+        @if($shiftLamaTerbuka)
+            <div class="bg-amber-50 border border-amber-300 rounded-2xl p-5">
+                <h2 class="text-base font-bold text-amber-900 mb-1">Shift Sebelumnya Masih Terbuka</h2>
+                <p class="text-xs text-amber-800 mb-3">
+                    Shift #{{ $shiftLamaTerbuka->id }} (dibuka {{ $shiftLamaTerbuka->waktu_buka->format('d/m/Y H:i') }},
+                    Modal Rp{{ number_format($shiftLamaTerbuka->modal_awal, 0, ',', '.') }}) masih berstatus terbuka di database.
+                    Tutup shift lama terlebih dahulu sebelum membuka shift baru.
+                </p>
+                <form action="{{ route('kasir.tutup-shift') }}" method="POST" class="space-y-2 text-sm mb-3">
+                    @csrf
+                    <div class="flex gap-2">
+                        <input type="number" name="uang_fisik" value="{{ $shiftLamaTerbuka->modal_awal }}" min="0" required
+                            placeholder="Uang fisik di laci" class="flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs">
+                        <button type="submit" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+                            Tutup Shift #{{ $shiftLamaTerbuka->id }}
+                        </button>
+                    </div>
+                </form>
+                <a href="{{ route('kasir.pos', ['lanjutkan' => 1]) }}" class="text-xs font-semibold text-teal-800 hover:underline">
+                    Atau lanjutkan transaksi di Shift #{{ $shiftLamaTerbuka->id }} &rarr;
+                </a>
             </div>
-            <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">Modal Awal Laci (Rp)</label>
-                <input type="number" name="modal_awal" value="{{ old('modal_awal', 200000) }}" min="0" step="1000" required
-                    class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm">
-            </div>
-            <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-2.5 rounded-lg text-sm">
-                Buka Shift Sekarang
-            </button>
-        </form>
+        @endif
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h1 class="text-xl font-bold text-slate-900 mb-2">Buka Shift Kasir</h1>
+            <p class="text-sm text-slate-500 mb-4">
+                Anda belum memiliki shift aktif hari ini. Pilih shift dan masukkan modal awal laci kas.
+            </p>
+            <form action="{{ route('kasir.buka-shift') }}" method="POST" class="space-y-4">
+                @csrf
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Shift</label>
+                    <select name="nama_shift" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm bg-white">
+                        <option value="Shift 1">Shift 1 (Pagi)</option>
+                        <option value="Shift 2">Shift 2 (Siang / Sore)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Modal Awal Laci (Rp)</label>
+                    <input type="number" name="modal_awal" value="{{ old('modal_awal', 200000) }}" min="0" step="1000" required
+                        class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm">
+                </div>
+                <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-2.5 rounded-lg text-sm">
+                    Buka Shift Sekarang
+                </button>
+            </form>
+        </div>
     </div>
 @else
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
