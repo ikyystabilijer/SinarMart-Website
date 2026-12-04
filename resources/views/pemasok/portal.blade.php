@@ -6,8 +6,97 @@
 <div class="mb-6">
     <h1 class="text-2xl font-bold text-slate-900">Portal Pemasok</h1>
     <p class="text-sm text-slate-500">
-        Pantau Purchase Order (PO) masuk, tandai pengiriman barang, dan cek catatan barang rusak serta status pembayaran.
+        Pantau Purchase Order (PO) masuk, tandai pengiriman barang, catat penerimaan barang (faktur), serta cek catatan barang rusak &amp; status pembayaran.
     </p>
+</div>
+
+<div class="bg-white rounded-xl border border-slate-200 p-5 mb-6">
+    <h2 class="text-base font-bold text-slate-900 mb-3">Catat Penerimaan Barang (Faktur)</h2>
+    <form action="{{ route('pengadaan.penerimaan.store') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+        @csrf
+        <div>
+            <label class="block font-medium text-slate-700 mb-1">No. Faktur</label>
+            <input type="text" name="no_faktur" value="{{ old('no_faktur', 'FKT-' . now()->format('Ymd') . '-' . rand(100, 999)) }}" required
+                class="w-full rounded-lg border border-slate-300 px-3 py-2">
+        </div>
+
+        <div>
+            <label class="block font-medium text-slate-700 mb-1">No. PO (Opsional)</label>
+            <select name="no_po" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
+                <option value="">-- Tanpa PO --</option>
+                @foreach($purchaseOrders->whereIn('status', ['menunggu_penerimaan', 'dikirim']) as $po)
+                    <option value="{{ $po->no_po }}">{{ $po->no_po }} ({{ $po->barang->nama ?? $po->kode_barang }})</option>
+                @endforeach
+            </select>
+        </div>
+
+        @if($user->pemasok_id)
+            <input type="hidden" name="pemasok_id" value="{{ $user->pemasok_id }}">
+        @else
+            <div>
+                <label class="block font-medium text-slate-700 mb-1">Pemasok</label>
+                <select name="pemasok_id" required class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
+                    @foreach($pemasoks as $p)
+                        <option value="{{ $p->id }}">{{ $p->nama }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
+
+        <div>
+            <label class="block font-medium text-slate-700 mb-1">Tanggal Faktur</label>
+            <input type="date" name="tanggal" value="{{ old('tanggal', now()->toDateString()) }}" required
+                class="w-full rounded-lg border border-slate-300 px-3 py-2">
+        </div>
+
+        <div>
+            <label class="block font-medium text-slate-700 mb-1">Barang</label>
+            <select name="kode_barang" required class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
+                @foreach($barangs as $b)
+                    <option value="{{ $b->kode }}">{{ $b->kode }} - {{ $b->nama }}</option>
+                @endforeach
+            </select>
+        </div>
+
+        <div>
+            <label class="block font-medium text-slate-700 mb-1">Jml Faktur / Baik / Rusak</label>
+            <div class="grid grid-cols-3 gap-1.5">
+                <input type="number" name="jumlah_faktur" value="{{ old('jumlah_faktur', 24) }}" min="1" required title="Jumlah Faktur"
+                    class="w-full rounded-lg border border-slate-300 px-2 py-2">
+                <input type="number" name="jumlah_baik" value="{{ old('jumlah_baik', 24) }}" min="0" required title="Jumlah Baik"
+                    class="w-full rounded-lg border border-slate-300 px-2 py-2">
+                <input type="number" name="jumlah_rusak" value="{{ old('jumlah_rusak', 0) }}" min="0" required title="Jumlah Rusak"
+                    class="w-full rounded-lg border border-slate-300 px-2 py-2">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+            <div>
+                <label class="block font-medium text-slate-700 mb-1">Bayar</label>
+                <select name="status_bayar" class="w-full rounded-lg border border-slate-300 px-2 py-2 bg-white">
+                    <option value="tunai">Tunai</option>
+                    <option value="utang">Utang</option>
+                </select>
+            </div>
+            <div>
+                <label class="block font-medium text-slate-700 mb-1">Jatuh Tempo</label>
+                <input type="date" name="jatuh_tempo" value="{{ old('jatuh_tempo', now()->addDays(14)->toDateString()) }}"
+                    class="w-full rounded-lg border border-slate-300 px-2 py-2">
+            </div>
+        </div>
+
+        <div>
+            <label class="block font-medium text-slate-700 mb-1">Catatan Kondisi</label>
+            <input type="text" name="catatan" value="{{ old('catatan') }}" placeholder="Contoh: Barang lengkap / 1 penyok"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2">
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
+            <button type="submit" class="px-5 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold transition">
+                Simpan Penerimaan (Menunggu Verifikasi Pemilik)
+            </button>
+        </div>
+    </form>
 </div>
 
 <div class="bg-white rounded-xl border border-slate-200 p-5 mb-6">

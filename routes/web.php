@@ -35,6 +35,9 @@ Route::middleware(['auth', 'role:pemilik,admin_gudang'])->group(function () {
 
     Route::get('/pengadaan', [PengadaanController::class, 'index'])->name('pengadaan.index');
     Route::post('/pengadaan/po', [PengadaanController::class, 'storePo'])->name('pengadaan.po.store');
+});
+
+Route::middleware(['auth', 'role:pemilik,admin_gudang,pemasok'])->group(function () {
     Route::post('/pengadaan/penerimaan', [PengadaanController::class, 'storePenerimaan'])->name('pengadaan.penerimaan.store');
 });
 

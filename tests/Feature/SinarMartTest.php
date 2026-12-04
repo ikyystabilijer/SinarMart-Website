@@ -208,6 +208,26 @@ class SinarMartTest extends TestCase
             ->assertRedirect(route('pemasok.portal'));
 
         $this->assertDatabaseHas('purchase_order', ['id' => $po->id, 'status' => 'dikirim']);
+
+        // Pemasok juga dapat mencatat penerimaan barang (menunggu verifikasi pemilik)
+        $this->actingAs($pemasok)->post('/pengadaan/penerimaan', [
+            'no_faktur' => 'FKT-PEMASOK-001',
+            'no_po' => 'PO-TEST-999',
+            'pemasok_id' => 1,
+            'tanggal' => now()->toDateString(),
+            'status_bayar' => 'tunai',
+            'kode_barang' => 'B004',
+            'jumlah_faktur' => 12,
+            'jumlah_baik' => 12,
+            'jumlah_rusak' => 0,
+            'catatan' => 'Diterima lengkap via portal pemasok',
+        ])->assertRedirect(route('pemasok.portal'));
+
+        $this->assertDatabaseHas('penerimaan', [
+            'no_faktur' => 'FKT-PEMASOK-001',
+            'pemasok_id' => 1,
+            'status_verifikasi' => 'menunggu',
+        ]);
     }
 
     public function test_admin_gudang_dan_pemilik_dapat_tambah_barang_dan_validasi_duplikat_barcode(): void

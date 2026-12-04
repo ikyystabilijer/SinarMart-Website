@@ -76,6 +76,11 @@ class PengadaanController extends Controller
 
     public function storePenerimaan(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        if ($user->hasRole('pemasok') && $user->pemasok_id) {
+            $request->merge(['pemasok_id' => $user->pemasok_id]);
+        }
+
         $data = $request->validate([
             'no_faktur' => ['required', 'string', 'max:50', 'unique:penerimaan,no_faktur'],
             'no_po' => ['nullable', 'string', 'max:50'],
@@ -122,7 +127,9 @@ class PengadaanController extends Controller
             }
         });
 
-        return redirect()->route('pengadaan.index')->with(
+        $redirectRoute = $request->user()->hasRole('pemasok') ? 'pemasok.portal' : 'pengadaan.index';
+
+        return redirect()->route($redirectRoute)->with(
             'success',
             "Penerimaan faktur {$data['no_faktur']} dicatat (menunggu verifikasi Pemilik sebelum stok bertambah)."
         );
@@ -149,6 +156,9 @@ class PengadaanController extends Controller
         $user = $request->user();
         $pemasokId = $user->pemasok_id;
 
+        $barangs = Barang::where('aktif', true)->orderBy('nama')->get();
+        $pemasoks = Pemasok::orderBy('id')->get();
+
         $purchaseOrders = PurchaseOrder::with(['barang', 'pemasok'])
             ->when($pemasokId, fn ($q) => $q->where('pemasok_id', $pemasokId))
             ->orderByDesc('id')
@@ -159,7 +169,7 @@ class PengadaanController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        return view('pemasok.portal', compact('user', 'purchaseOrders', 'penerimaans'));
+        return view('pemasok.portal', compact('user', 'barangs', 'pemasoks', 'purchaseOrders', 'penerimaans'));
     }
 
     public function tandaiKirim(Request $request, int $id): RedirectResponse
