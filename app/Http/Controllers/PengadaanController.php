@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Barang;
 use App\Models\DetailPenerimaan;
+use App\Models\JejakPerubahan;
 use App\Models\Pemasok;
 use App\Models\Penerimaan;
 use App\Models\PurchaseOrder;
@@ -149,6 +150,31 @@ class PengadaanController extends Controller
         $label = $setuju ? 'disetujui (stok bertambah sesuai jumlah baik)' : 'ditolak';
 
         return redirect()->route('pengadaan.index')->with('success', "Penerimaan {$penerimaan->no_faktur} berhasil {$label}.");
+    }
+
+    public function lunasi(Request $request, int $id): RedirectResponse
+    {
+        $penerimaan = Penerimaan::findOrFail($id);
+        if ($penerimaan->status_bayar !== 'utang') {
+            return back()->withErrors(['lunasi' => 'Pembayaran penerimaan ini sudah lunas.']);
+        }
+
+        $penerimaan->update([
+            'status_bayar' => 'tunai',
+            'jatuh_tempo' => null,
+        ]);
+
+        JejakPerubahan::create([
+            'waktu' => now(),
+            'pengguna_id' => $request->user()->id,
+            'tabel' => 'penerimaan',
+            'aksi' => 'LUNASI_UTANG_PEMASOK',
+            'nilai_lama' => 'utang',
+            'nilai_baru' => 'tunai (lunas)',
+            'alasan' => "Pelunasan utang faktur {$penerimaan->no_faktur} oleh Pemilik",
+        ]);
+
+        return redirect()->route('pengadaan.index')->with('success', "Utang faktur {$penerimaan->no_faktur} berhasil ditandai lunas.");
     }
 
     public function portalPemasok(Request $request): View

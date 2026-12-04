@@ -176,9 +176,19 @@
                             @endforeach
                         </td>
                         <td class="py-2.5 px-2">
-                            <span class="uppercase text-xs font-semibold">{{ $p->status_bayar }}</span>
+                            <span class="uppercase text-xs font-semibold {{ $p->status_bayar === 'utang' ? 'text-amber-700' : 'text-emerald-700' }}">
+                                {{ $p->status_bayar === 'utang' ? 'UTANG' : 'LUNAS (TUNAI)' }}
+                            </span>
                             @if($p->jatuh_tempo)
                                 <div class="text-xs text-slate-500">JT: {{ $p->jatuh_tempo->format('d/m/Y') }}</div>
+                            @endif
+                            @if(auth()->user()->hasRole('pemilik') && $p->status_bayar === 'utang')
+                                <form method="POST" action="{{ route('pengadaan.lunasi', $p->id) }}" class="mt-1">
+                                    @csrf
+                                    <button class="px-2 py-0.5 rounded bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold">
+                                        Tandai Lunas
+                                    </button>
+                                </form>
                             @endif
                         </td>
                         <td class="py-2.5 px-2">

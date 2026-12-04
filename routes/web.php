@@ -24,6 +24,7 @@ Route::middleware(['auth', 'role:pemilik'])->group(function () {
     Route::post('/shift/{id}/klarifikasi', [TransaksiController::class, 'klarifikasiShift'])->name('shift.klarifikasi');
     Route::get('/audit', [TransaksiController::class, 'jejakPerubahan'])->name('audit.index');
     Route::post('/pengadaan/penerimaan/{id}/verifikasi', [PengadaanController::class, 'verifikasi'])->name('pengadaan.verifikasi');
+    Route::post('/pengadaan/penerimaan/{id}/lunasi', [PengadaanController::class, 'lunasi'])->name('pengadaan.lunasi');
     Route::post('/retur/{id}/proses', [ReturController::class, 'proses'])->name('retur.proses');
 });
 

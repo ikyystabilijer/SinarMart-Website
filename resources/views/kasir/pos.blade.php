@@ -70,6 +70,10 @@
                 class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
                 Jaringan: ONLINE
             </button>
+            <button type="button" onclick="bukaModalBukaShiftBaru()"
+                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white">
+                Buka Shift Baru
+            </button>
             <button type="button" onclick="bukaModalTutupShift()"
                 class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">
                 Tutup Shift
@@ -190,10 +194,24 @@
                     <div class="text-xs text-slate-500 mt-1">Kembalian: <strong id="txtKembalian" class="text-slate-800">Rp0</strong></div>
                 </div>
 
-                <div id="boxReferensiNonTunai" class="hidden">
-                    <label class="block font-medium text-slate-700 mb-1">Nomor Referensi (QRIS / Transfer)</label>
-                    <input type="text" id="noReferensi" placeholder="Contoh: QRIS-20261203-001"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                <div id="boxReferensiNonTunai" class="hidden space-y-3">
+                    <div id="boxQrisIlustrasi" class="hidden rounded-xl border border-teal-200 bg-teal-50/50 p-3 text-center">
+                        <img src="{{ asset('images/qris-sinarmart.svg') }}" alt="Ilustrasi QRIS Toko Sinar Mart"
+                            class="w-40 h-auto mx-auto rounded-lg shadow-sm mb-2">
+                        <div class="text-xs font-semibold text-teal-900">Tagihan QRIS: <span id="txtTotalQris">Rp0</span></div>
+                        <div class="text-[11px] text-slate-500">Kode referensi terisi otomatis untuk verifikasi pembayaran.</div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block font-medium text-slate-700">Nomor Referensi (QRIS / Transfer)</label>
+                            <button type="button" id="btnGenQris" onclick="isiReferensiOtomatis()" class="hidden text-xs font-semibold text-teal-700 hover:underline">
+                                Generate Ulang
+                            </button>
+                        </div>
+                        <input type="text" id="noReferensi" placeholder="Contoh: QRIS-20261204-000123 / TRF-20261204-000123"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs">
+                    </div>
                 </div>
 
                 <div id="posAlert" class="hidden rounded-lg p-2.5 text-xs"></div>
@@ -251,6 +269,38 @@
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" onclick="tutupModalTutupShift()" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700">Batal</button>
                     <button type="submit" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold">Tutup &amp; Kunci Shift</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- Modal Buka Shift Baru (Uji Aturan Bisnis 9: 1 Shift Terbuka per Kasir) --}}
+    <div id="modalBukaShiftBaru" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-slate-900">Buka Shift Baru</h3>
+                <button type="button" onclick="tutupModalBukaShiftBaru()" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">
+                Sesuai Aturan Bisnis 9, satu kasir hanya boleh memiliki satu shift terbuka pada satu waktu.
+            </p>
+            <form action="{{ route('kasir.buka-shift') }}" method="POST" class="space-y-3 text-sm">
+                @csrf
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Pilih Shift</label>
+                    <select name="nama_shift" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
+                        <option value="Shift 1">Shift 1 (Pagi)</option>
+                        <option value="Shift 2">Shift 2 (Siang / Sore)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Modal Awal Laci (Rp)</label>
+                    <input type="number" name="modal_awal" value="200000" min="0" step="1000" required
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="tutupModalBukaShiftBaru()" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold">Buka Shift</button>
                 </div>
             </form>
         </div>
@@ -371,16 +421,55 @@ function renderKeranjang() {
     document.getElementById('txtSubtotal').textContent = formatRp(subtotal);
     document.getElementById('txtDiskon').textContent = '-' + formatRp(diskon);
     document.getElementById('txtTotal').textContent = formatRp(total);
+    const txtQris = document.getElementById('txtTotalQris');
+    if (txtQris) txtQris.textContent = formatRp(total);
     hitungKembalian();
+}
+
+function generateKodeRef(prefix) {
+    const now = new Date();
+    const ymd = now.getFullYear().toString()
+        + String(now.getMonth() + 1).padStart(2, '0')
+        + String(now.getDate()).padStart(2, '0');
+    const rand = Math.floor(100000 + Math.random() * 900000);
+    return prefix + '-' + ymd + '-' + rand;
+}
+
+function isiReferensiOtomatis() {
+    const metode = document.getElementById('metodeBayar').value;
+    const prefix = metode === 'qris' ? 'QRIS' : 'TRF';
+    const input = document.getElementById('noReferensi');
+    if (input) input.value = generateKodeRef(prefix);
 }
 
 function toggleNominalTunai() {
     const metode = document.getElementById('metodeBayar').value;
     document.getElementById('boxNominalTunai').style.display = metode === 'tunai' ? '' : 'none';
     const boxRef = document.getElementById('boxReferensiNonTunai');
+    const boxQris = document.getElementById('boxQrisIlustrasi');
+    const btnGen = document.getElementById('btnGenQris');
+    const inputRef = document.getElementById('noReferensi');
+
     if (boxRef) {
-        if (metode === 'tunai') boxRef.classList.add('hidden');
-        else boxRef.classList.remove('hidden');
+        if (metode === 'tunai') {
+            boxRef.classList.add('hidden');
+            if (boxQris) boxQris.classList.add('hidden');
+            if (btnGen) btnGen.classList.add('hidden');
+        } else if (metode === 'qris') {
+            boxRef.classList.remove('hidden');
+            if (boxQris) boxQris.classList.remove('hidden');
+            if (btnGen) btnGen.classList.remove('hidden');
+            if (inputRef && (!inputRef.value.trim() || !inputRef.value.startsWith('QRIS-'))) {
+                inputRef.value = generateKodeRef('QRIS');
+            }
+        } else {
+            boxRef.classList.remove('hidden');
+            if (boxQris) boxQris.classList.add('hidden');
+            if (btnGen) btnGen.classList.remove('hidden');
+            if (inputRef && (!inputRef.value.trim() || !inputRef.value.startsWith('TRF-'))) {
+                inputRef.value = generateKodeRef('TRF');
+            }
+        }
     }
 }
 
@@ -517,7 +606,20 @@ function tutupModalTutupShift() {
     m.classList.add('hidden');
     m.classList.remove('flex');
 }
+function bukaModalBukaShiftBaru() {
+    const m = document.getElementById('modalBukaShiftBaru');
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+}
+function tutupModalBukaShiftBaru() {
+    const m = document.getElementById('modalBukaShiftBaru');
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+}
 
 renderAntrean();
+if (document.getElementById('metodeBayar')) {
+    toggleNominalTunai();
+}
 </script>
 @endpush
