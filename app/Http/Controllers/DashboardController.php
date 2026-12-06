@@ -65,16 +65,26 @@ class DashboardController extends Controller
             $returQuery->whereMonth('transaksi.waktu', now()->month)->whereYear('transaksi.waktu', now()->year);
         }
 
-        $totalPengembalian = (float) $returQuery->sum(DB::raw(
-            'ROUND(retur.jumlah * detail_harga.harga_satuan_rata_rata * transaksi.total / NULLIF(transaksi.subtotal, 0), 2)'
-        ));
+        $pengembalianPerMetode = $returQuery
+            ->select('transaksi.metode_bayar')
+            ->selectRaw(
+                'SUM(ROUND(retur.jumlah * detail_harga.harga_satuan_rata_rata * transaksi.total / NULLIF(transaksi.subtotal, 0), 2)) as total_pengembalian'
+            )
+            ->groupBy('transaksi.metode_bayar')
+            ->get()
+            ->keyBy('metode_bayar');
+
+        $totalPengembalian = (float) $pengembalianPerMetode->sum('total_pengembalian');
 
         $totalPenjualan = (float) (clone $transaksiQuery)->sum('total') - $totalPengembalian;
         $jumlahTransaksi = (clone $transaksiQuery)->count();
 
-        $penjualanTunai = (float) (clone $transaksiQuery)->where('metode_bayar', 'tunai')->sum('total');
-        $penjualanQris = (float) (clone $transaksiQuery)->where('metode_bayar', 'qris')->sum('total');
-        $penjualanTransfer = (float) (clone $transaksiQuery)->where('metode_bayar', 'transfer')->sum('total');
+        $penjualanTunai = (float) (clone $transaksiQuery)->where('metode_bayar', 'tunai')->sum('total')
+            - (float) ($pengembalianPerMetode->get('tunai')?->total_pengembalian ?? 0);
+        $penjualanQris = (float) (clone $transaksiQuery)->where('metode_bayar', 'qris')->sum('total')
+            - (float) ($pengembalianPerMetode->get('qris')?->total_pengembalian ?? 0);
+        $penjualanTransfer = (float) (clone $transaksiQuery)->where('metode_bayar', 'transfer')->sum('total')
+            - (float) ($pengembalianPerMetode->get('transfer')?->total_pengembalian ?? 0);
 
         $labaKotorProduk = (clone $detailQuery)
             ->join('barang', 'detail_transaksi.kode_barang', '=', 'barang.kode')

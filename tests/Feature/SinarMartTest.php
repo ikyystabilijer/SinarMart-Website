@@ -204,6 +204,9 @@ class SinarMartTest extends TestCase
         $transaksi = Transaksi::where('kunci_idempoten', 'KUNCI-DASHBOARD-RETUR-001')->firstOrFail();
         $dashboardSebelumRetur = $this->actingAs($pemilik)->get(route('dashboard'))->assertOk();
         $totalPenjualanSebelumRetur = (float) $dashboardSebelumRetur->viewData('totalPenjualan');
+        $penjualanTunaiSebelumRetur = (float) $dashboardSebelumRetur->viewData('penjualanTunai');
+        $penjualanQrisSebelumRetur = (float) $dashboardSebelumRetur->viewData('penjualanQris');
+        $penjualanTransferSebelumRetur = (float) $dashboardSebelumRetur->viewData('penjualanTransfer');
 
         $this->actingAs($kasir)->post('/retur', [
             'no_transaksi' => $transaksi->no_transaksi,
@@ -218,6 +221,9 @@ class SinarMartTest extends TestCase
 
         $dashboardReturMenunggu = $this->actingAs($pemilik)->get(route('dashboard'))->assertOk();
         $this->assertSame($totalPenjualanSebelumRetur, (float) $dashboardReturMenunggu->viewData('totalPenjualan'));
+        $this->assertSame($penjualanTunaiSebelumRetur, (float) $dashboardReturMenunggu->viewData('penjualanTunai'));
+        $this->assertSame($penjualanQrisSebelumRetur, (float) $dashboardReturMenunggu->viewData('penjualanQris'));
+        $this->assertSame($penjualanTransferSebelumRetur, (float) $dashboardReturMenunggu->viewData('penjualanTransfer'));
 
         $this->post("/retur/{$returUangKembali->id}/proses", [
             'keputusan' => 'setujui',
@@ -228,6 +234,9 @@ class SinarMartTest extends TestCase
             $totalPenjualanSebelumRetur - 64600.0,
             (float) $dashboardSetelahReturDisetujui->viewData('totalPenjualan')
         );
+        $this->assertSame($penjualanTunaiSebelumRetur, (float) $dashboardSetelahReturDisetujui->viewData('penjualanTunai'));
+        $this->assertSame($penjualanQrisSebelumRetur - 64600.0, (float) $dashboardSetelahReturDisetujui->viewData('penjualanQris'));
+        $this->assertSame($penjualanTransferSebelumRetur, (float) $dashboardSetelahReturDisetujui->viewData('penjualanTransfer'));
 
         $this->actingAs($kasir)->post('/retur', [
             'no_transaksi' => $transaksi->no_transaksi,
@@ -251,6 +260,9 @@ class SinarMartTest extends TestCase
             $totalPenjualanSebelumRetur - 64600.0,
             (float) $dashboardSetelahTukarBarang->viewData('totalPenjualan')
         );
+        $this->assertSame($penjualanTunaiSebelumRetur, (float) $dashboardSetelahTukarBarang->viewData('penjualanTunai'));
+        $this->assertSame($penjualanQrisSebelumRetur - 64600.0, (float) $dashboardSetelahTukarBarang->viewData('penjualanQris'));
+        $this->assertSame($penjualanTransferSebelumRetur, (float) $dashboardSetelahTukarBarang->viewData('penjualanTransfer'));
     }
 
     public function test_portal_pemasok_tandai_po_dikirim(): void
