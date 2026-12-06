@@ -147,7 +147,17 @@
 </div>
 
 <div class="bg-white rounded-xl border border-slate-200 p-5">
-    <h2 class="text-base font-bold text-slate-900 mb-3">Riwayat Penerimaan, Catatan Rusak &amp; Status Pembayaran</h2>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+        <h2 class="text-base font-bold text-slate-900">Riwayat Penerimaan, Catatan Rusak &amp; Status Pembayaran</h2>
+        <div class="flex items-center gap-2 text-xs font-semibold">
+            <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
+                Utang: {{ $penerimaans->where('status_bayar', 'utang')->count() }} Faktur
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+                Lunas: {{ $penerimaans->where('status_bayar', 'tunai')->count() }} Faktur
+            </span>
+        </div>
+    </div>
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
             <thead class="text-xs uppercase text-slate-500 border-b border-slate-200">
@@ -155,7 +165,8 @@
                     <th class="py-2 pr-3">Faktur</th>
                     <th class="py-2 px-2">Tanggal</th>
                     <th class="py-2 px-2">Detail &amp; Catatan</th>
-                    <th class="py-2 px-2">Status Bayar</th>
+                    <th class="py-2 px-2">Status Pembayaran</th>
+                    <th class="py-2 px-2">Jatuh Tempo</th>
                     <th class="py-2 pl-2">Verifikasi</th>
                 </tr>
             </thead>
@@ -172,18 +183,22 @@
                                 @endif
                             @endforeach
                         </td>
-                        <td class="py-2.5 px-2 uppercase text-xs font-semibold">
-                            {{ $p->status_bayar }}
-                            @if($p->jatuh_tempo)
-                                <div class="text-slate-500 normal-case">JT: {{ $p->jatuh_tempo->format('d/m/Y') }}</div>
+                        <td class="py-2.5 px-2">
+                            @if($p->status_bayar === 'utang')
+                                <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">UTANG</span>
+                            @else
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold">LUNAS (TUNAI)</span>
                             @endif
+                        </td>
+                        <td class="py-2.5 px-2 text-xs font-medium text-slate-700">
+                            {{ $p->jatuh_tempo ? $p->jatuh_tempo->format('d/m/Y') : '-' }}
                         </td>
                         <td class="py-2.5 pl-2">
                             <span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-semibold">{{ $p->status_verifikasi }}</span>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="py-4 text-center text-slate-500">Belum ada riwayat penerimaan.</td></tr>
+                    <tr><td colspan="6" class="py-4 text-center text-slate-500">Belum ada riwayat penerimaan.</td></tr>
                 @endforelse
             </tbody>
         </table>

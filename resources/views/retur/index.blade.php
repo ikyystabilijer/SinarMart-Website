@@ -16,20 +16,23 @@
             @csrf
             <div>
                 <label class="block font-medium text-slate-700 mb-1">No. Transaksi / Struk</label>
-                <input type="text" name="no_transaksi" list="daftarStrukRetur" value="{{ old('no_transaksi', $transaksis->first()?->no_transaksi) }}" required
-                    placeholder="Ketik atau pilih TRX-YYYYMMDD-XXXX"
-                    class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
-                <datalist id="daftarStrukRetur">
+                <select name="no_transaksi" id="selectNoTrx" onchange="syncBarangRetur()" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
+                    <option value="">-- Pilih Transaksi (atau kosongkan untuk uji tolak) --</option>
                     @foreach($transaksis as $t)
-                        <option value="{{ $t->no_transaksi }}">{{ $t->no_transaksi }} ({{ $t->waktu->format('d/m/Y H:i') }})</option>
+                        <option value="{{ $t->no_transaksi }}"
+                            data-items='@json($t->details->map(fn($d) => ["kode" => $d->kode_barang, "nama" => $d->barang->nama ?? $d->kode_barang, "qty" => $d->jumlah]))'
+                            @selected(old('no_transaksi', $transaksis->first()?->no_transaksi) === $t->no_transaksi)>
+                            {{ $t->no_transaksi }} ({{ $t->waktu->format('d/m/Y H:i') }} &middot; Rp{{ number_format($t->total, 0, ',', '.') }})
+                        </option>
                     @endforeach
-                </datalist>
+                </select>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block font-medium text-slate-700 mb-1">Kode Barang</label>
-                    <input type="text" name="kode_barang" value="{{ old('kode_barang', 'B003') }}" required
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                    <label class="block font-medium text-slate-700 mb-1">Barang Diretur</label>
+                    <select name="kode_barang" id="selectKodeBarangRetur" required class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
+                        <option value="">-- Pilih Barang --</option>
+                    </select>
                 </div>
                 <div>
                     <label class="block font-medium text-slate-700 mb-1">Jumlah</label>
@@ -130,3 +133,35 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function syncBarangRetur() {
+    const selTrx = document.getElementById('selectNoTrx');
+    const selBrg = document.getElementById('selectKodeBarangRetur');
+    if (!selTrx || !selBrg) return;
+
+    const opt = selTrx.options[selTrx.selectedIndex];
+    const items = opt && opt.dataset.items ? JSON.parse(opt.dataset.items) : [];
+    const oldKode = @json(old('kode_barang', ''));
+
+    selBrg.innerHTML = '';
+    if (items.length === 0) {
+        selBrg.innerHTML = '<option value="">-- Tidak ada barang --</option>';
+        return;
+    }
+
+    items.forEach((item, idx) => {
+        const o = document.createElement('option');
+        o.value = item.kode;
+        o.textContent = `${item.kode} - ${item.nama} (Beli: ${item.qty})`;
+        if (oldKode ? item.kode === oldKode : idx === 0) {
+            o.selected = true;
+        }
+        selBrg.appendChild(o);
+    });
+}
+
+syncBarangRetur();
+</script>
+@endpush
