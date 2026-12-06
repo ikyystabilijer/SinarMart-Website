@@ -189,6 +189,70 @@ class SinarMartTest extends TestCase
         $this->assertDatabaseHas('transaksi', ['id' => $trx->id, 'status' => 'diduga_duplikat']);
     }
 
+    public function test_total_penjualan_dashboard_dikurangi_retur_uang_kembali_yang_disetujui(): void
+    {
+        $kasir = Pengguna::where('username', 'rina')->first();
+        $pemilik = Pengguna::where('username', 'pemilik')->first();
+
+        $this->actingAs($kasir)->postJson('/kasir/transaksi', [
+            'items' => [['kode_barang' => 'B001', 'jumlah' => 2]],
+            'metode_bayar' => 'qris',
+            'nominal_bayar' => 150000,
+            'kunci_idempoten' => 'KUNCI-DASHBOARD-RETUR-001',
+        ])->assertOk();
+
+        $transaksi = Transaksi::where('kunci_idempoten', 'KUNCI-DASHBOARD-RETUR-001')->firstOrFail();
+        $dashboardSebelumRetur = $this->actingAs($pemilik)->get(route('dashboard'))->assertOk();
+        $totalPenjualanSebelumRetur = (float) $dashboardSebelumRetur->viewData('totalPenjualan');
+
+        $this->actingAs($kasir)->post('/retur', [
+            'no_transaksi' => $transaksi->no_transaksi,
+            'kode_barang' => 'B001',
+            'jumlah' => 1,
+            'alasan' => 'Kemasan rusak',
+            'tindakan' => 'uang_kembali',
+            'layak_jual' => 1,
+        ])->assertRedirect(route('retur.index'));
+
+        $returUangKembali = Retur::where('transaksi_id', $transaksi->id)->firstOrFail();
+
+        $dashboardReturMenunggu = $this->actingAs($pemilik)->get(route('dashboard'))->assertOk();
+        $this->assertSame($totalPenjualanSebelumRetur, (float) $dashboardReturMenunggu->viewData('totalPenjualan'));
+
+        $this->post("/retur/{$returUangKembali->id}/proses", [
+            'keputusan' => 'setujui',
+        ])->assertRedirect(route('retur.index'));
+
+        $dashboardSetelahReturDisetujui = $this->get(route('dashboard'))->assertOk();
+        $this->assertSame(
+            $totalPenjualanSebelumRetur - 64600.0,
+            (float) $dashboardSetelahReturDisetujui->viewData('totalPenjualan')
+        );
+
+        $this->actingAs($kasir)->post('/retur', [
+            'no_transaksi' => $transaksi->no_transaksi,
+            'kode_barang' => 'B001',
+            'jumlah' => 1,
+            'alasan' => 'Tukar barang',
+            'tindakan' => 'tukar_barang',
+            'layak_jual' => 1,
+        ])->assertRedirect(route('retur.index'));
+
+        $returTukarBarang = Retur::where('transaksi_id', $transaksi->id)
+            ->where('tindakan', 'tukar_barang')
+            ->firstOrFail();
+
+        $this->actingAs($pemilik)->post("/retur/{$returTukarBarang->id}/proses", [
+            'keputusan' => 'setujui',
+        ])->assertRedirect(route('retur.index'));
+
+        $dashboardSetelahTukarBarang = $this->get(route('dashboard'))->assertOk();
+        $this->assertSame(
+            $totalPenjualanSebelumRetur - 64600.0,
+            (float) $dashboardSetelahTukarBarang->viewData('totalPenjualan')
+        );
+    }
+
     public function test_portal_pemasok_tandai_po_dikirim(): void
     {
         $pemasok = Pengguna::where('username', 'pemasok1')->first();

@@ -40,7 +40,36 @@ class DashboardController extends Controller
             $detailQuery->whereMonth('transaksi.waktu', now()->month)->whereYear('transaksi.waktu', now()->year);
         }
 
-        $totalPenjualan = (float) (clone $transaksiQuery)->sum('total');
+        $detailHargaRataRata = DetailTransaksi::query()
+            ->select('transaksi_id', 'kode_barang')
+            ->selectRaw('SUM(jumlah * harga_satuan) / SUM(jumlah) as harga_satuan_rata_rata')
+            ->groupBy('transaksi_id', 'kode_barang');
+
+        $returQuery = Retur::query()
+            ->join('transaksi', 'retur.transaksi_id', '=', 'transaksi.id')
+            ->joinSub($detailHargaRataRata, 'detail_harga', function ($join) {
+                $join->on('detail_harga.transaksi_id', '=', 'retur.transaksi_id')
+                    ->on('detail_harga.kode_barang', '=', 'retur.kode_barang');
+            })
+            ->where('retur.status', 'disetujui')
+            ->where('retur.tindakan', 'uang_kembali')
+            ->where('transaksi.status', 'lunas');
+
+        if ($tanggalMulai && $tanggalSelesai) {
+            $returQuery->whereDate('transaksi.waktu', '>=', $tanggalMulai)->whereDate('transaksi.waktu', '<=', $tanggalSelesai);
+        } elseif ($periode === 'hari_ini') {
+            $returQuery->whereDate('transaksi.waktu', today());
+        } elseif ($periode === 'minggu_ini') {
+            $returQuery->whereBetween('transaksi.waktu', [now()->startOfWeek(), now()->endOfWeek()]);
+        } elseif ($periode === 'bulan_ini') {
+            $returQuery->whereMonth('transaksi.waktu', now()->month)->whereYear('transaksi.waktu', now()->year);
+        }
+
+        $totalPengembalian = (float) $returQuery->sum(DB::raw(
+            'ROUND(retur.jumlah * detail_harga.harga_satuan_rata_rata * transaksi.total / NULLIF(transaksi.subtotal, 0), 2)'
+        ));
+
+        $totalPenjualan = (float) (clone $transaksiQuery)->sum('total') - $totalPengembalian;
         $jumlahTransaksi = (clone $transaksiQuery)->count();
 
         $penjualanTunai = (float) (clone $transaksiQuery)->where('metode_bayar', 'tunai')->sum('total');
